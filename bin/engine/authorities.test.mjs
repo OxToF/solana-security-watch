@@ -149,3 +149,15 @@ test("key exposure: one entry per key, every role it holds; PDAs and unset roles
   assert.match(e.text, /quantum/);
   assert.match(keyExposure({ kind: "none" }, null).text, /No single key/);
 });
+
+test("an IDL-only key is listed apart, never counted as acting (Orca's case)", () => {
+  const e = keyExposure({ kind: "squads-v4", address: PDA }, { authorities: [], idlAuthority: { address: WALLET, kind: "single-key" } });
+  assert.equal(e.keys.length, 0);
+  assert.deepEqual(e.idlOnly, [WALLET]);
+  assert.match(e.text, /^No single key can act/);
+  assert.match(e.text, /only edit the published interface/);
+  // The same key holding a real role too is counted, with both roles named.
+  const both = keyExposure({ kind: "single-key", address: WALLET }, { authorities: [], idlAuthority: { address: WALLET, kind: "single-key" } });
+  assert.deepEqual(both.keys, [{ address: WALLET, roles: ["upgrade authority", "IDL authority"] }]);
+  assert.deepEqual(both.idlOnly, []);
+});

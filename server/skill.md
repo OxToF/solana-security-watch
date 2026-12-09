@@ -42,8 +42,10 @@ The paid answer is **HTTP 200** with:
   `unset`). Account types with more than 20 accounts are per-user or created by
   anyone: they are summarised in `skipped`, not flagged. Without an IDL on
   chain, `note` says the roles could not be listed.
-- `keyExposure`: every single ed25519 key that can act on the program (upgrade,
-  config roles, IDL authority) with the roles each holds. These are what a key
+- `keyExposure`: every single ed25519 key that can act on the program (upgrade
+  authority, config roles) with the roles each holds; a key that only holds the
+  IDL authority (it can edit the interface description, not code or funds) is
+  in `idlOnly` and not counted. These are what a key
   theft, or one day a quantum computer, would reach; PDAs have no private key.
 - `flags`, most severe first: `single-key-authority` and `multisig-1-of-n` are
   `high`; `recent-upgrade` (under 7 days), `no-verified-build`,

@@ -173,7 +173,10 @@ export async function inspectConfigAuthorities(programId, { rpc, identify = asyn
   return out;
 }
 
-// Every ed25519 key that can act on the program: upgrade authority, config roles, IDL authority.
+// Every ed25519 key that can act on the program: upgrade authority and config roles.
+// The IDL authority is listed apart: it can only rewrite the interface description (the
+// IDL account), never the code, the state or the funds, so it is not counted as acting.
+const IDL_ROLE = "IDL authority";
 export function keyExposure(upgradeAuthority, config) {
   const keys = new Map();
   const add = (address, role) => {
@@ -183,12 +186,16 @@ export function keyExposure(upgradeAuthority, config) {
   };
   if (upgradeAuthority && upgradeAuthority.kind === "single-key") add(upgradeAuthority.address, "upgrade authority");
   for (const x of (config && config.authorities) || []) if (x.kind === "single-key") add(x.address, `${x.accountType}.${x.field}`);
-  if (config && config.idlAuthority) add(config.idlAuthority.address, "IDL authority (interface metadata only)");
-  const list = [...keys].map(([address, roles]) => ({ address, roles }));
+  if (config && config.idlAuthority) add(config.idlAuthority.address, IDL_ROLE);
+  const all = [...keys].map(([address, roles]) => ({ address, roles }));
+  const list = all.filter((k) => k.roles.some((r) => r !== IDL_ROLE));
+  const idlOnly = all.filter((k) => k.roles.every((r) => r === IDL_ROLE)).map((k) => k.address);
+  const idlNote = idlOnly.length ? " The IDL authority is a single key too, but it can only edit the published interface description, not the code or the funds." : "";
   return {
     keys: list,
+    idlOnly,
     text: list.length
-      ? `${list.length} single ed25519 key${list.length > 1 ? "s" : ""} can act on this program. Each is exposed to key theft today and, in the long run, to a quantum computer able to derive a private key from its public key. A multisig with a time lock limits the first; moving roles to a hash-based (Winternitz) vault removes the second.`
-      : "No single key can act on this program: every role is held by a program-derived address or is unset.",
+      ? `${list.length} single ed25519 key${list.length > 1 ? "s" : ""} can act on this program. Each is exposed to key theft today and, in the long run, to a quantum computer able to derive a private key from its public key. A multisig with a time lock limits the first; moving roles to a hash-based (Winternitz) vault removes the second.${idlNote}`
+      : `No single key can act on this program: every role is held by a program-derived address or is unset.${idlNote}`,
   };
 }
