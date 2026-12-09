@@ -161,7 +161,10 @@ function ProgramCheck({ onScan }) {
           ))}
           {res.configAuthorities?.note && <p className="hint">{res.configAuthorities.note}</p>}
           {res.keyExposure && <div className="kv"><span>Single keys that can act</span><b>{res.keyExposure.keys.length}</b></div>}
-          {res.keyExposure?.keys?.length > 0 && <p className="hint">{res.keyExposure.text}</p>}
+          {res.keyExposure?.keys?.map((k) => (
+            <div className="kv" key={k.address}><span><code>{short(k.address)}</code></span><b>{k.roles.join(", ")}</b></div>
+          ))}
+          {res.keyExposure && (res.keyExposure.keys.length > 0 || res.keyExposure.idlOnly?.length > 0) && <p className="hint">{res.keyExposure.text}</p>}
           {res.flags.length > 0 && (
             <ul className="flags">
               {res.flags.map((f, i) => <li key={`${f.id}-${i}`}><span className={`chip ${sev(f.severity)}`}>{f.severity}</span>{f.text}</li>)}
