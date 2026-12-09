@@ -10,7 +10,7 @@ Every endpoint answers HTTP 402 with x402 v2 terms in the PAYMENT-REQUIRED heade
 
 Base URL: https://solana-security-watchdog-scan.fly.dev
 
-- POST /agent/program, $0.05: upgrade authority of a Solana program (single key, Squads v4 multisig with threshold and time lock, Squads v3, DAO, immutable), last deploy, verified build, security.txt. Body: {"programId": "<base58>"}
+- POST /agent/program, $0.05: upgrade authority of a Solana program (single key, Squads v4 multisig with threshold and time lock, Squads v3, DAO, immutable), the admin keys held in its config accounts (from its on-chain IDL) and every single key that can act on it, last deploy, verified build, security.txt. Body: {"programId": "<base58>"}
 - POST /agent/check, $0.01: RustSec / OSV advisories for a Cargo.lock or up to 100 crates.
 - POST /agent/scan, $0.50: full scan of a public Rust / Anchor repo. Body: {"repo": "https://github.com/<org>/<repo>"}
 - POST /agent/watch, $0.90: 30 days of hourly checks of a program or a Cargo.lock, signed webhooks.

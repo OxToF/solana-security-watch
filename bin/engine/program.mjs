@@ -7,6 +7,7 @@
 // Squads v4 the multisig is found in the last upgrade transaction and the vault is
 // re-derived from it, so the claim is proved, not guessed.
 import { createHash } from "node:crypto";
+import { inspectConfigAuthorities, keyExposure } from "./authorities.mjs";
 
 export const LOADER_UPGRADEABLE = "BPFLoaderUpgradeab1e11111111111111111111111";
 export const LOADER_V4 = "LoaderV411111111111111111111111111111111111";
@@ -173,6 +174,17 @@ export async function inspectProgram(programId, { rpc, fetchImpl = globalThis.fe
       out.flags.push({ severity: "high", id: "multisig-1-of-n", text: `Squads multisig with threshold 1 of ${ctrl.members}: any single member can upgrade.` });
     if (ctrl && ctrl.kind === "squads-v4" && ctrl.timeLockSeconds === 0 && ctrl.threshold > 1)
       out.flags.push({ severity: "info", id: "no-timelock", text: "No time lock on the multisig: an approved upgrade executes immediately." });
+  }
+
+  // Keys stored in the program's own config accounts (admin, fee authority…), from its IDL.
+  try {
+    const cfg = await inspectConfigAuthorities(programId, { rpc, identify: (a) => identifyController(a, a, rpc) });
+    out.configAuthorities = { authorities: cfg.authorities, idlAuthority: cfg.idlAuthority, skipped: cfg.skipped, note: cfg.note };
+    out.flags.push(...cfg.flags);
+    out.keyExposure = keyExposure(out.authority, cfg);
+  } catch (e) {
+    out.configAuthorities = null;
+    out.keyExposure = keyExposure(out.authority, null);
   }
 
   if (out.upgradeable && out.lastDeploy && out.lastDeploy.at && now - Date.parse(out.lastDeploy.at) < RECENT_UPGRADE_DAYS * 864e5)
