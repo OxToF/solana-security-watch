@@ -140,7 +140,7 @@ function ProgramCheck({ onScan }) {
       {paywall && (
         <div className="unlock">
           <h4>Check this program: {paywall.priceSol} SOL</h4>
-          <p className="hint">{paywall.message} You get the full answer here: who can upgrade it and how, last code change, verified build, security contact.</p>
+          <p className="hint">{paywall.message} You get the full answer here: who can upgrade it and how, which keys hold its admin roles, last code change, verified build, security contact.</p>
           <div className="connect-row"><WalletMultiButton /></div>
           <button className="btn pay" onClick={payAndCheck} disabled={busy}>{busy ? "Working…" : `Pay ${paywall.priceSol} SOL and check`}</button>
           {payMsg && <div className={`msg ${payMsg.kind}`}>{payMsg.text}</div>}
@@ -156,9 +156,15 @@ function ProgramCheck({ onScan }) {
           {res.lastDeploy?.at && <div className="kv"><span>Last code change</span><b>{res.lastDeploy.at.slice(0, 10)}</b></div>}
           <div className="kv"><span>Verified build</span><b>{res.verifiedBuild ? (res.verifiedBuild.verified ? "yes" : "does not match") : "none"}</b></div>
           <div className="kv"><span>Security contact</span><b>{res.securityTxt ? (res.securityTxt.name || "published") : "none"}</b></div>
+          {res.configAuthorities?.authorities?.map((x) => (
+            <div className="kv" key={`${x.account}-${x.field}`}><span>{x.accountType}.{x.field}</span><b>{x.kind === "single-key" ? "one key" : x.kind === "unset" ? "unset" : x.kind === "squads-v4" ? `multisig ${x.threshold} of ${x.members}` : x.kind === "program-controlled" ? "program-controlled" : x.kind} <code>{short(x.address)}</code></b></div>
+          ))}
+          {res.configAuthorities?.note && <p className="hint">{res.configAuthorities.note}</p>}
+          {res.keyExposure && <div className="kv"><span>Single keys that can act</span><b>{res.keyExposure.keys.length}</b></div>}
+          {res.keyExposure?.keys?.length > 0 && <p className="hint">{res.keyExposure.text}</p>}
           {res.flags.length > 0 && (
             <ul className="flags">
-              {res.flags.map((f) => <li key={f.id}><span className={`chip ${sev(f.severity)}`}>{f.severity}</span>{f.text}</li>)}
+              {res.flags.map((f, i) => <li key={`${f.id}-${i}`}><span className={`chip ${sev(f.severity)}`}>{f.severity}</span>{f.text}</li>)}
             </ul>
           )}
           <p className="hint">{res.disclaimer}</p>

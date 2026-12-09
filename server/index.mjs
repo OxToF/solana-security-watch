@@ -329,7 +329,7 @@ function summarize(result) {
     },
     findings: m.confident.map(finding),
     review: m.review.map(finding),
-    deployed: m.deployed.map((d) => ({ programId: d.programId, cluster: d.cluster, authority: d.authority || null, lastDeploy: d.lastDeploy || null, verifiedBuild: d.verifiedBuild || null, securityTxt: !!d.securityTxt, flags: (d.flags || []).map((x) => ({ severity: x.severity, id: x.id, text: x.text })) })),
+    deployed: m.deployed.map((d) => ({ programId: d.programId, cluster: d.cluster, authority: d.authority || null, configAuthorities: d.configAuthorities || null, keyExposure: d.keyExposure || null, lastDeploy: d.lastDeploy || null, verifiedBuild: d.verifiedBuild || null, securityTxt: !!d.securityTxt, flags: (d.flags || []).map((x) => ({ severity: x.severity, id: x.id, text: x.text })) })),
     dependencies: { onchain: m.deps.onchain.map(adv), offchain: m.deps.offchain.map(adv), unmaintained: m.deps.housekeeping.map(adv) },
     coverage: m.coverage.map((c) => ({ rule: c.id, name: c.name, scope: c.scope, toFix: c.confident, toVerify: c.hits - c.confident })),
     hygiene: m.hygiene,
@@ -668,7 +668,7 @@ function programRequired(feePayer, error = "PAYMENT-SIGNATURE header is required
     error,
     resource: {
       url: `${PUBLIC_BASE}/agent/program`,
-      description: "Use this before signing a transaction for a Solana program: who can change its code (single key, Squads multisig with threshold and time lock, DAO, or immutable), when it last changed, verified build, security.txt. Instant, per request.",
+      description: "Use this before signing a transaction for a Solana program: who can change its code (single key, Squads multisig with threshold and time lock, DAO, or immutable), which keys hold the admin roles stored in its config accounts, when it last changed, verified build, security.txt. Instant, per request.",
       mimeType: "application/json",
       serviceName: "Solana Watchdog program",
       tags: ["security", "solana", "program", "upgrade-authority", "due-diligence"],

@@ -35,9 +35,20 @@ The paid answer is **HTTP 200** with:
   when the controlling program could not be identified.
 - `lastDeploy` (slot and date), `verifiedBuild` (OtterSec), `securityTxt` (as
   embedded in the binary), `anchorIdl` (an IDL is published on-chain).
+- `configAuthorities`: the admin keys the program stores in its own accounts
+  (`authority`, `admin`, `fee_authority`, `pause_authority`…), found from its
+  on-chain Anchor IDL and read live. Each entry gives `accountType`, `field`,
+  `address` and `kind` (`single-key`, `program-controlled`, `squads-v4`,
+  `unset`). Account types with more than 20 accounts are per-user or created by
+  anyone: they are summarised in `skipped`, not flagged. Without an IDL on
+  chain, `note` says the roles could not be listed.
+- `keyExposure`: every single ed25519 key that can act on the program (upgrade,
+  config roles, IDL authority) with the roles each holds. These are what a key
+  theft, or one day a quantum computer, would reach; PDAs have no private key.
 - `flags`, most severe first: `single-key-authority` and `multisig-1-of-n` are
-  `high`; `recent-upgrade` (under 7 days), `no-verified-build` and
-  `build-mismatch` are `medium`; `no-security-txt` is `low`.
+  `high`; `recent-upgrade` (under 7 days), `no-verified-build`,
+  `build-mismatch`, `config-single-key` and `config-multisig-1-of-n` are
+  `medium`; `no-security-txt` is `low`.
 
 An address that holds no program is answered 404 / 422 and **not charged**.
 It says who controls the program, not whether its code is safe.
