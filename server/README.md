@@ -83,6 +83,7 @@ Then point the landing page at it: set `window.SSW_ENDPOINT = "https://your-back
 | `JOBS_FILE` | job store path (default `server/data/jobs.json`) |
 | `PUBLIC_BASE_URL` | absolute base used in agent-facing URLs and `/skill.md` |
 | `REPORTS_DIR` | where agent reports are kept (default `reports/` next to `JOBS_FILE`) |
+| `X402_PAY_TO` | wallet that receives the agent (x402) USDC payments, e.g. a usex402.fun token vault; it must be the OWNER of the USDC account, not the account itself. Defaults to `MERCHANT_WALLET`, which the web checkout keeps paying |
 | `FACILITATOR_URL` | x402 v2 facilitator (default `https://facilitator.payai.network`; `off` keeps only the memo flow) |
 | `ERC8004_AGENT_ID` | agentId minted by the ERC-8004 IdentityRegistry on Base; listed in `/.well-known/agent-registration.json` |
 | `LANDING_URL` | the human landing, listed as the `web` service of the registration file |
