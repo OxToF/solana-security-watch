@@ -85,6 +85,10 @@ function corsOrigin(origin, allowed = ALLOW_ORIGINS) {
 }
 const ALLOW_LOCAL = process.env.ALLOW_LOCAL === "1"; // dev/testing only
 const MERCHANT_WALLET = process.env.MERCHANT_WALLET || null; // USDC recipient (Solana)
+// The agent (x402) payments land here: a token vault, say, while the web checkout
+// keeps paying MERCHANT_WALLET. It is the OWNER of the USDC account, not the account
+// itself: the on-chain check matches the owner of the credited token balance.
+const X402_PAY_TO = process.env.X402_PAY_TO || MERCHANT_WALLET;
 const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 const PAY_INSTRUCTIONS =
   process.env.PAY_INSTRUCTIONS ||
@@ -355,7 +359,7 @@ function paymentRequired(job) {
       network: "solana",
       asset: USDC_MINT,
       maxAmountRequired: String(Math.round(job.priceUsd * 1e6)),
-      payTo: MERCHANT_WALLET,
+      payTo: X402_PAY_TO,
       resource: `${PUBLIC_BASE}/agent/scan`,
       description: `Solana Watchdog dependency + known-class scan of ${job.repo}`,
       mimeType: "application/json",
@@ -368,7 +372,7 @@ function paymentRequired(job) {
     x402: facilitator
       ? "Standard x402 v2 clients: the requirements are in the PAYMENT-REQUIRED header. Resend this same request with a PAYMENT-SIGNATURE header; the facilitator pays the network fee. The access token then comes back in the paid response."
       : undefined,
-    howToPay: `Send ${job.priceUsd} USDC (SPL, mint ${USDC_MINT}) on Solana mainnet to ${MERCHANT_WALLET}, in a transaction that also carries an SPL Memo instruction with the exact text "${job.memo}". Then POST ${PUBLIC_BASE}/agent/scan with {"jobId":"${job.id}","signature":"<tx signature>"}. Keep accessToken: it is shown once and is the only way to read the report.`,
+    howToPay: `Send ${job.priceUsd} USDC (SPL, mint ${USDC_MINT}) on Solana mainnet to ${X402_PAY_TO}, in a transaction that also carries an SPL Memo instruction with the exact text "${job.memo}". Then POST ${PUBLIC_BASE}/agent/scan with {"jobId":"${job.id}","signature":"<tx signature>"}. Keep accessToken: it is shown once and is the only way to read the report.`,
     manual: `${PUBLIC_BASE}/skill.md`,
   };
 }
@@ -382,7 +386,7 @@ function requirementsFor(job, feePayer) {
     network: SOLANA_MAINNET,
     amount: String(Math.round(job.priceUsd * 1e6)),
     asset: USDC_MINT,
-    payTo: MERCHANT_WALLET,
+    payTo: X402_PAY_TO,
     maxTimeoutSeconds: 120,
     // The facilitator refuses a transaction whose Memo is not exactly this, so
     // the job binding of the memo flow carries over unchanged.
@@ -464,7 +468,7 @@ async function settleX402(res, payload) {
 
   // Trust the chain, not the facilitator's word: the same check as the memo flow.
   const chain = await verifyUsdcPayment({
-    signature: s.transaction, amountUsdc: job.priceUsd, merchant: MERCHANT_WALLET, rpcUrl: SOLANA_RPC_URL, memo: job.memo,
+    signature: s.transaction, amountUsdc: job.priceUsd, merchant: X402_PAY_TO, rpcUrl: SOLANA_RPC_URL, memo: job.memo,
   });
   if (!chain.ok || store.findBySignature(s.transaction)) {
     store.update(job.id, { status: "settle_unknown", paymentSignature: s.transaction, error: `facilitator settled but chain check failed: ${chain.reason || "signature reused"}` });
@@ -545,7 +549,7 @@ const checkRequirements = (feePayer) => ({
   network: SOLANA_MAINNET,
   amount: String(Math.round(CHECK_PRICE_USD * 1e6)),
   asset: USDC_MINT,
-  payTo: MERCHANT_WALLET,
+  payTo: X402_PAY_TO,
   maxTimeoutSeconds: 120,
   extra: { feePayer },
 });
@@ -894,7 +898,7 @@ async function discoveryQuote(res, e) {
     priceUsdc: e.priceUsd,
     network: SOLANA_MAINNET,
     asset: USDC_MINT,
-    payTo: MERCHANT_WALLET,
+    payTo: X402_PAY_TO,
     description: describe(e).description,
     howTo: `POST ${url} with a JSON body like ${JSON.stringify(exampleOf(e))}. The 402 answer carries x402 v2 terms in the PAYMENT-REQUIRED header; resend the same request with PAYMENT-SIGNATURE.`,
     exampleBody: exampleOf(e),
@@ -908,7 +912,7 @@ async function discoveryQuote(res, e) {
 // input is validated before any payment is verified or settled.
 const INVALID_BODY = "invalid request body: its schema is in extensions.bazaar";
 async function attachTerms(res, e) {
-  if (!MERCHANT_WALLET || !facilitator) return;
+  if (!X402_PAY_TO || !facilitator) return;
   try { res.x402Terms = encodeHeader(e.required(await facilitator.feePayer(SOLANA_MAINNET), INVALID_BODY)); }
   catch (err) { console.error(`[x402] terms for a 400 unavailable: ${err.message}`); }
 }
@@ -927,7 +931,7 @@ function x402Discovery() {
       priceUsdc: e.priceUsd,
       network: SOLANA_MAINNET,
       asset: USDC_MINT,
-      payTo: MERCHANT_WALLET,
+      payTo: X402_PAY_TO,
       scheme: "exact",
       tags: describe(e).tags,
       input: { bodyType: "json", example: exampleOf(e), schema: bodySchemaOf(e) },
@@ -952,7 +956,7 @@ function openApi() {
         200: { description: "Paid answer (scan: 202 with a job to poll)", content: { "application/json": { example: e.bazaar.info.output.example } } },
         402: { description: "Payment required: x402 v2 terms in the PAYMENT-REQUIRED header. Resend with PAYMENT-SIGNATURE." },
       },
-      "x-x402": { version: 2, scheme: "exact", priceUsdc: e.priceUsd, network: SOLANA_MAINNET, asset: USDC_MINT, payTo: MERCHANT_WALLET },
+      "x-x402": { version: 2, scheme: "exact", priceUsdc: e.priceUsd, network: SOLANA_MAINNET, asset: USDC_MINT, payTo: X402_PAY_TO },
     } };
   }
   return {
@@ -1039,7 +1043,7 @@ const server = createServer(async (req, res) => {
         .replaceAll("{{WATCH_PRICE}}", String(WATCH_PRICE_USD))
         .replaceAll("{{WATCH_DAYS}}", String(WATCH_DAYS))
         .replaceAll("{{CHECK_MAX}}", String(CHECK_MAX_PACKAGES))
-        .replaceAll("{{MERCHANT}}", MERCHANT_WALLET || "(not configured)"), { "content-type": "text/markdown; charset=utf-8" });
+        .replaceAll("{{MERCHANT}}", X402_PAY_TO || "(not configured)"), { "content-type": "text/markdown; charset=utf-8" });
     }
 
     if (req.method === "GET" && url.pathname === "/.well-known/x402") return send(res, 200, x402Discovery(), { "cache-control": "public, max-age=300" });
@@ -1049,7 +1053,7 @@ const server = createServer(async (req, res) => {
 
     // A GET or HEAD on a paid endpoint is a probe: answer with the terms, never a 404.
     if ((req.method === "GET" || req.method === "HEAD") && catalogEntry(url.pathname)) {
-      if (!MERCHANT_WALLET || !facilitator) return send(res, 503, { error: "payments not configured" });
+      if (!X402_PAY_TO || !facilitator) return send(res, 503, { error: "payments not configured" });
       if (rateLimited(ip, 120)) return send(res, 429, { error: "rate limited" });
       return discoveryQuote(res, catalogEntry(url.pathname));
     }
@@ -1058,7 +1062,7 @@ const server = createServer(async (req, res) => {
       await attachTerms(res, catalogEntry(url.pathname));
 
     if (req.method === "POST" && url.pathname === "/agent/scan") {
-      if (!MERCHANT_WALLET) return send(res, 503, { error: "payments not configured" });
+      if (!X402_PAY_TO) return send(res, 503, { error: "payments not configured" });
       if (rateLimited(ip)) return send(res, 429, { error: "rate limited" });
       const body = await readBody(req);
 
@@ -1087,7 +1091,7 @@ const server = createServer(async (req, res) => {
         const result = await verifyUsdcPayment({
           signature: body.signature,
           amountUsdc: job.priceUsd,
-          merchant: MERCHANT_WALLET,
+          merchant: X402_PAY_TO,
           rpcUrl: SOLANA_RPC_URL,
           memo: job.memo,
         });
@@ -1119,7 +1123,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/agent/check") {
-      if (!MERCHANT_WALLET || !facilitator) return send(res, 503, { error: "payments not configured" });
+      if (!X402_PAY_TO || !facilitator) return send(res, 503, { error: "payments not configured" });
       if (rateLimited(ip, 120)) return send(res, 429, { error: "rate limited" });
       let body;
       try { body = await readBody(req, LOCKFILE_MAX_BYTES + 1e4); } catch { return send(res, 400, { error: "bad json" }); }
@@ -1128,7 +1132,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/agent/program") {
-      if (!MERCHANT_WALLET || !facilitator) return send(res, 503, { error: "payments not configured" });
+      if (!X402_PAY_TO || !facilitator) return send(res, 503, { error: "payments not configured" });
       if (rateLimited(ip, 120)) return send(res, 429, { error: "rate limited" });
       let body;
       try { body = await readBody(req); } catch { return send(res, 400, { error: "bad json" }); }
@@ -1137,7 +1141,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/agent/watch") {
-      if (!MERCHANT_WALLET || !facilitator) return send(res, 503, { error: "payments not configured" });
+      if (!X402_PAY_TO || !facilitator) return send(res, 503, { error: "payments not configured" });
       if (rateLimited(ip, 60)) return send(res, 429, { error: "rate limited" });
       let body;
       try { body = await readBody(req, LOCKFILE_MAX_BYTES + 1e4); } catch { return send(res, 400, { error: "bad json" }); }
@@ -1327,6 +1331,7 @@ server.listen(PORT, () => {
   console.log(`[server] solana-security-watch scan backend on :${PORT}`);
   console.log(`[server] admin ${ADMIN_TOKEN ? "enabled" : "DISABLED (set ADMIN_TOKEN)"} · email ${process.env.RESEND_API_KEY ? "Resend" : "DEV mode (disk)"} · price ${PRICE_USD} USDC or ${PRICE_SOL} SOL web · agents ${AGENT_SCAN_PRICE_USD} scan / ${CHECK_PRICE_USD} check`);
   console.log(`[server] payments ${MERCHANT_WALLET ? "on -> " + MERCHANT_WALLET : "OFF (set MERCHANT_WALLET to enable /pay/verify)"} · rpc ${rpcHost(SOLANA_RPC_URL)}`);
+  console.log(`[server] x402 payTo ${X402_PAY_TO || "OFF (set X402_PAY_TO or MERCHANT_WALLET)"}${process.env.X402_PAY_TO ? " (X402_PAY_TO)" : ""}`);
 });
 
 export { server };
